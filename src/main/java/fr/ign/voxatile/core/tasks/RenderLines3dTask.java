@@ -1,13 +1,18 @@
 package fr.ign.voxatile.core.tasks;
 
+import java.util.Optional;
+
 import fr.ign.voxatile.core.generation.GenerationTile;
 import fr.ign.voxatile.core.generation.heightmaps.ReadableHeightmap;
 import fr.ign.voxatile.core.generation.heightmaps.ReadableHeightmapSpec;
 import fr.ign.voxatile.core.generation.heightmaps.computed.ConstantHeightmap;
 import fr.ign.voxatile.core.models.ModelSelection;
 import fr.ign.voxatile.core.models.Shape3dConvertibleModel;
-import fr.ign.voxatile.core.placeables.PlaceableStructure;
+import fr.ign.voxatile.core.models.values.ModelValue;
+import fr.ign.voxatile.core.placeables.Structure;
+import fr.ign.voxatile.core.placeables.layouts.LayoutBuildersList;
 import fr.ign.voxatile.core.utils.world3d.WorldBBox3d;
+import fr.ign.voxatile.core.voxelization.shape3d.LineString3d;
 import fr.ign.voxatile.core.voxelization.shape3d.iterator.IndexedPosition3d;
 import fr.ign.voxatile.core.voxelization.shape3d.voxelizer.ThickLinearIndexedVoxelizer2d5;
 
@@ -15,54 +20,109 @@ import fr.ign.voxatile.core.voxelization.shape3d.voxelizer.ThickLinearIndexedVox
  * A task rendering lines by placing structure along them.
  */
 public class RenderLines3dTask extends ModelTask<Shape3dConvertibleModel> {
-    // In structure, X is for linear direction (starting at 0, looping over bbox max x), Y for both orthogonal directions (0 is central axis).
-    private final PlaceableStructure structure;
+    // In layout, X is for linear direction (starting at 0, looping over bbox max x), Y for both orthogonal directions (0 is central axis).
+    private final LayoutBuildersList builders;
+    private final ModelValue widthValue;
     private final ReadableHeightmapSpec renderOnlyWhenAboveSpec;
-    private final ThickLinearIndexedVoxelizer2d5 voxelizer;
     private static final ReadableHeightmap DEFAULT_HEIGHTMAP = new ConstantHeightmap(Integer.MIN_VALUE);
+
     /**
-     * Creates a new {@code RenderLinesTask}.
+     * Creates a new {@code RenderLines3dTask}.
      * <p>
-     * Structure will be used as template and will be repeated along lines.
+     * Layout builder will be used to build a structure that will be drawn along the linestrings.
      * <p>
-     * In structure x-axis will be along lines. Y-axis will be on sides, and z-axis will be used for height.
+     * In layout, x-axis will be along lines, y-axis will be on sides, and z-axis will be used for height.
      *
      * @param selection selection of models to render
-     * @param structure structure placed along the lines
-     * @param heightmapSpec if not null, only parts of the lines over that heightmap are rendered
+     * @param builders layout to build along the linestrings
+     * @param widthValue width value, if null, layout natural width (y-size) is used
+     * @param renderOnlyWhenAboveSpec if not null, only parts of the lines over that heightmap are rendered
      */
     public RenderLines3dTask(
         ModelSelection selection,
-        PlaceableStructure structure,
-        ReadableHeightmapSpec heightmapSpec
+        LayoutBuildersList builders,
+        ModelValue widthValue,
+        ReadableHeightmapSpec renderOnlyWhenAboveSpec
     ) {
         super(Shape3dConvertibleModel.class, selection);
 
-        this.structure = structure;
-        renderOnlyWhenAboveSpec = heightmapSpec;
-        voxelizer = new ThickLinearIndexedVoxelizer2d5(structure.limits().sizeY());
+        this.builders = builders;
+        this.widthValue = widthValue;
+        this.renderOnlyWhenAboveSpec = renderOnlyWhenAboveSpec;
     }
+
+    /*
+    TODO: Should we check root builders policies ?
+    They must be : x: ADJUST, y: KEEP/ADJUST (depending on widthValue null or not), z: KEEP
+    For now, params takes care of that.
+     */
 
     @Override
     protected void run(Shape3dConvertibleModel model, GenerationTile tile) {
+
+        if (builders.isEmpty())
+            // Nothing to build!
+            return;
+
+        Optional<Integer> width = Optional.empty();
+        if (widthValue != null) {
+            width = widthValue.getAsInt(model);
+
+            if (width.isEmpty())
+                // Nothing to build either if width specified but with no value
+                return;
+        }
+
+        WorldBBox3d limits = builders.commonMinimumLimits();
+
+        // If a width value is used, we use it as sizeY (and set origin to 0) or we use values from layout limits.
+        int sizeY = width.orElse(limits.sizeY());
+        int originY = width.isEmpty() ? limits.minY() : 0;
+
         ReadableHeightmap renderOnlyWhenAbove = tile.heightmap(renderOnlyWhenAboveSpec, DEFAULT_HEIGHTMAP);
-        WorldBBox3d limits = structure.limits();
 
-        // Always align structure center to the line axis.
-        double yOffset = 0.5 * limits.sizeY() + limits.minY();
+        // TODO: Make it possible to build per segment instead of per linestring
 
-        for (IndexedPosition3d pos : tile.limits().filterInside(voxelizer.voxelize(model))) {
+        for (LineString3d lineString : model.toShape3d().lineStrings()) {
+            int sizeX = (int) Math.ceil(lineString.length());
 
-            if (renderOnlyWhenAbove.get(pos.coords().to2d()) > pos.coords().z())
-                continue;
+            // Don't draw single point line strings (no length, only empty builder would fit)
+            if (sizeX == 0)
+                return;
 
-            // Get voxel in structure along x-axis, using eventual structure offset as a repeat offset
-            int x = Math.floorMod((int) Math.round(pos.index()) - limits.minX(), limits.sizeX()) + limits.minX();
-            // Much simpler for y-axis
-            int y = (int) Math.floor(pos.distance() + yOffset);
+            Structure structure = builders.build(
+                // On x-axis (along line), we accept shorter structure as we will stretch it anyway
+                (builder) -> builder.xAxis().maxSizeFittingUnder(sizeX),
+                // On y-axis (accross line), we use either width value or layout width
+                (builder) -> sizeY,
+                // On z-axis, always is layout height
+                (builder) -> limits.sizeZ()
+            );
 
-            for (int z = limits.minZ(); z <= limits.maxZ(); z++)
-                structure.get(x, y, z).place(tile.voxels(), pos.coords().x(), pos.coords().y(), pos.coords().z() + z);
+            if (structure == null) {
+                System.out.println("Could not build linear structure");
+                return;
+            }
+
+            // Stretch structure along x-axis
+            double xRatio = structure.limits().maxX() / (double) sizeX;
+
+            // Adapt voxelizer to structure size
+            ThickLinearIndexedVoxelizer2d5 voxelizer = new ThickLinearIndexedVoxelizer2d5(structure.limits().sizeY());
+
+            // Always align layout center to the line axis.
+            double yOffset = 0.5 * sizeY + originY;
+
+            for (IndexedPosition3d pos : tile.limits().filterInside(voxelizer.voxelize(lineString))) {
+
+                if (renderOnlyWhenAbove.get(pos.coords().to2d()) > pos.coords().z())
+                    continue;
+
+                int x = (int) Math.floor(pos.index() * xRatio);
+                int y = (int) Math.floor(pos.distance() + yOffset);
+                for (int z = structure.limits().minZ(); z <= structure.limits().maxZ(); z++)
+                    structure.get(x, y, z).place(tile.voxels(), pos.coords().x(), pos.coords().y(), pos.coords().z() + z);
+            }
         }
     }
 }
