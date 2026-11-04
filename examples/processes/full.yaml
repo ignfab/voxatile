@@ -336,8 +336,12 @@ forEachTile:
             - metadata: height
         place: default:stone
       - type: renderFacades
-        height: height
-        altitude: ground-floor-altitude
+        height:
+          metadata: height
+        altitude:
+          sum:
+            - metadata: ground-floor-altitude
+            - 1
         # TODO: Layout should probably be defined on a common.yaml file in format.
         build:
           - along: x
@@ -434,11 +438,14 @@ forEachTile:
           sum:
             - metadata: ground-floor-altitude
             - metadata: height
-            - -1
         place: default:stone_block
       - type: renderFacades
-        height: height
-        altitude: ground-floor-altitude
+        height:
+          metadata: height
+        altitude:
+          sum:
+            - metadata: ground-floor-altitude
+            - 1
         # TODO: Layout should probably be defined on a common.yaml file in format.
         build:
           - along: x
