@@ -115,7 +115,7 @@ public class RenderLines2dTask extends ModelTask<Shape2dConvertibleModel> {
             }
 
             // Stretch structure along x axis
-            double xRatio = structure.limits().maxX() / sizeX;
+            double xRatio = structure.limits().maxX() / (double) sizeX;
 
             // Adapt voxelizer to structure size
             ThickLinearIndexedVoxelizer2d voxelizer = new ThickLinearIndexedVoxelizer2d(structure.limits().sizeY());

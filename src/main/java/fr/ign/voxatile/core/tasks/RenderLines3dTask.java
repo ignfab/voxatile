@@ -95,11 +95,15 @@ public class RenderLines3dTask extends ModelTask<Shape3dConvertibleModel> {
         for (LineString3d lineString: model.toShape3d().lineStrings()) {
             int sizeX = (int) Math.ceil(lineString.length());
 
+            // Don't draw single point line strings (no length, only empty builder would fit)
+            if (sizeX == 0)
+                return;
+
             Structure structure = null;
 
             for (LayoutBuilder builder : builders) {
                 try {
-                    structure = builder.build(sizeX, sizeY, sizeZ);
+                    structure = builder.build(builder.xAxis().maxSizeFittingUnder(sizeX), sizeY, sizeZ);
                     break;
                 } catch (UnbuildableLayoutException ignored) {}
             }
@@ -108,6 +112,9 @@ public class RenderLines3dTask extends ModelTask<Shape3dConvertibleModel> {
 //                System.out.println("Could not build linear structure");
                 return;
             }
+
+            // Stretch structure along x axis
+            double xRatio = structure.limits().maxX() / (double) sizeX;
 
             // Adapt voxelizer to structure size
             ThickLinearIndexedVoxelizer2d5 voxelizer = new ThickLinearIndexedVoxelizer2d5(structure.limits().sizeY());
@@ -120,7 +127,7 @@ public class RenderLines3dTask extends ModelTask<Shape3dConvertibleModel> {
                 if (renderOnlyWhenAbove.get(pos.coords().to2d()) > pos.coords().z())
                     continue;
 
-                int x = (int) Math.floor(pos.index());
+                int x = (int) Math.floor(pos.index() * xRatio);
                 int y = (int) Math.floor(pos.distance() + yOffset);
                 for (int z = structure.limits().minZ(); z <= structure.limits().maxZ(); z++)
                     structure.get(x, y, z).place(tile.voxels(), pos.coords().x(), pos.coords().y(), pos.coords().z() + z);
