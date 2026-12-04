@@ -1,0 +1,192 @@
+format: luanti
+
+worldName: Bienvenue !
+area:
+  center:
+    latitude: 48.845
+    longitude: 2.425
+  extentX: 500
+  extentY: 500
+
+forEachTile:
+
+  lettre-n1-B:
+    type: buildLayout
+    build:
+     structure:
+        axes: [ z, x ]
+        blueprint:
+          - "████ "
+          - "█   █"
+          - "█   █"
+          - "████ "
+          - "█   █"
+          - "█   █"
+          - "████ "
+        with:
+          "█": wool:orange
+    at: [ 0, 0, 2 ]
+
+  lettre-n2-I:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█████"
+          - "  █  "
+          - "  █  "
+          - "  █  "
+          - "  █  "
+          - "  █  "
+          - "█████"
+        with:
+          "█": wool:orange
+    at: [ 6, 0, 2 ]
+
+  lettre-n3-E:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█████"
+          - "█    "
+          - "█    "
+          - "████ "
+          - "█    "
+          - "█    "
+          - "█████"
+        with:
+          "█": wool:orange
+    at: [ 12, 0, 2 ]
+    
+  lettre-n4-N:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█   █"
+          - "██  █"
+          - "█ █ █"
+          - "█ █ █"
+          - "█  ██"
+          - "█   █"
+          - "█   █"
+        with:
+          "█": wool:orange
+    at: [ 18, 0, 2 ]
+
+  lettre-n5-V:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█   █"
+          - "█   █"
+          - "█   █"
+          - " █ █ "
+          - " █ █ "
+          - "  █  "
+          - "  █  "
+        with:
+          "█": wool:orange
+    at: [ 24, 0, 2 ]
+
+  lettre-n6-E:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█████"
+          - "█    "
+          - "█    "
+          - "████ "
+          - "█    "
+          - "█    "
+          - "█████"
+        with:
+          "█": wool:orange
+    at: [ 30, 0, 2 ]
+
+  lettre-n7-N:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█   █"
+          - "██  █"
+          - "█ █ █"
+          - "█ █ █"
+          - "█  ██"
+          - "█   █"
+          - "█   █"
+        with:
+          "█": wool:orange
+    at: [ 36, 0, 2 ]
+
+  lettre-n8-U:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█   █"
+          - "█   █"
+          - "█   █"
+          - "█   █"
+          - "█   █"
+          - "█   █"
+          - " ███ "
+        with:
+          "█": wool:orange
+    at: [ 42, 0, 2 ]
+
+  lettre-n9-E:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "█████"
+          - "█    "
+          - "█    "
+          - "████ "
+          - "█    "
+          - "█    "
+          - "█████"
+        with:
+          "█": wool:orange
+    at: [ 48, 0, 2 ]
+
+  lettre-n10-!:
+    type: buildLayout
+    build:
+      structure:
+        axes: [ z, x ]
+        blueprint:
+          - "  █  "
+          - "  █  "
+          - "  █  "
+          - "  █  "
+          - "  █  "
+          - "     "
+          - "  █  "
+        with:
+          "█": wool:orange
+    at: [ 54, 0, 2 ]
+
+  pointApparition:
+    type: setSpawn
+    heightmap: 1
+    x: 27
+    y: -27
+
+  renduSolPlat:
+    type: renderHeightmap
+    at: 0
+    place: default:dirt_with_grass

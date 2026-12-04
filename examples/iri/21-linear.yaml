@@ -1,0 +1,40 @@
+worldName: Linéaire
+verticalScale: 1.0
+horizontalScale: 1.0
+area:
+  center:
+    latitude: 48.892
+    longitude: 2.391
+  extentX: 500
+  extentY: 500
+
+format: luanti
+
+
+forEachTile:
+
+  ground:
+    type: renderHeightmap
+    at: 0
+    place: default:dirt_with_grass
+
+  fetch:
+    type: fetchData
+    modelType: road
+    provider:
+      type: wfs
+      url: https://data.geopf.fr/wfs/wfs
+      features: BDTOPO_V3:troncon_de_route
+    retry: 1
+    retryDelay: 1
+
+  render:
+    after:
+      - ground
+      - fetch
+    type: renderLines2d
+    models:
+      type: road
+    width: 1
+    place: default:sand
+    heightmap: 0

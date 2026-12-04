@@ -194,16 +194,17 @@ forEachTile:
           metadata: ground-floor-altitude
         placeAbove: air
         placeBelow: default:stonebrick
-      - type: renderRoof
-        roofType: hipped
-        altitude:
+      - type: renderSurfaces
+        altitudeOffset:
           sum:
             - metadata: ground-floor-altitude
             - metadata: height
         place: default:desert_stone_block
       - type: renderFacades
-        height: height
-        altitude: ground-floor-altitude
+        height:
+          metadata: height
+        altitude:
+          metadata: ground-floor-altitude
         build:
           - structure:
               at: [ 0, 0, 0 ]
