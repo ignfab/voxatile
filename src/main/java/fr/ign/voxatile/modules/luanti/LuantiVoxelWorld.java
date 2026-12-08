@@ -1,7 +1,13 @@
 package fr.ign.voxatile.modules.luanti;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
+
+import org.apache.commons.io.IOUtils;
 
 import fr.ign.voxatile.core.generation.SquareUnitsTileGenerator;
 import fr.ign.voxatile.core.utils.FileHelpers;
@@ -36,6 +42,26 @@ public class LuantiVoxelWorld extends VoxelWorld {
     public LuantiVoxelWorld(File destination) {
         super(new VoxelWorldMetadata());
         this.destination = destination;
+    }
+
+    private void CreateWorldDirectory(String target) throws MapWriteException {
+        File targetFile = new File(destination, target);
+        try {
+            Files.createDirectories(targetFile.toPath());
+        } catch (IOException e) {
+            throw new MapWriteException("Could not create directory %s".formatted(targetFile), e);
+        }
+    }
+
+    private void ResourceToWorld(String source, String target) throws MapWriteException {
+        File targetFile = new File(destination, target);
+        InputStream inputStream =  this.getClass().getResourceAsStream(source);
+        try {
+            java.nio.file.Files.copy(inputStream, targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new MapWriteException("Could not write file %s".formatted(targetFile), e);
+        }
+        IOUtils.closeQuietly(inputStream);        
     }
 
     @Override
@@ -86,13 +112,18 @@ public class LuantiVoxelWorld extends VoxelWorld {
                 seed = 0
                 [end_of_params]
                 """);
-            FileHelpers.write(new File(destination, "worldmods/ign_spawn/init.lua"), """
-                core.setting_set("static_spawnpoint", "%d, %d, %d")
-                core.register_on_joinplayer(function(player) player:set_sky{ clouds = false } end)
-                """.formatted(metadata.getSpawn().x(), metadata.getSpawn().z(), metadata.getSpawn().y())); // XYZ => XZY
+
+            FileHelpers.write(new File(destination, "voxatile.json"), metadata.toJson());
         } catch (Exception e) {
             throw new MapWriteException(e);
         }
+
+        CreateWorldDirectory("worldmods/voxatile");
+        ResourceToWorld("mods/voxatile/mod.conf","worldmods/voxatile/mod.conf");
+        ResourceToWorld("mods/voxatile/init.lua","worldmods/voxatile/init.lua");
+//            ResourceToWorld("mods/voxatile/README.md","worldmods/voxatile/README.md");
+//            ResourceToWorld("mods/voxatile/LICENSE.txt","worldmods/voxatile/LICENSE.txt");
+
     }
 
     @Override

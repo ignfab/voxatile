@@ -1,6 +1,8 @@
 package fr.ign.voxatile.core.world;
 
 import fr.ign.voxatile.core.utils.world3d.WorldCoords3d;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
 
 /**
  * The {@code VoxelWorldMetadata} class contains the different metadata for a {@link VoxelWorld}.
@@ -45,5 +47,13 @@ public class VoxelWorldMetadata {
      */
     public void setWorldName(String worldName) {
         this.worldName = worldName;
+    }
+
+    /**
+     * {@return metadata as Json string}
+     */
+    public String toJson() {
+        ObjectWriter ow = new ObjectMapper().writer().withDefaultPrettyPrinter();
+        return ow.writeValueAsString(this);
     }
 }
