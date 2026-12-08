@@ -1,7 +1,15 @@
 package fr.ign.voxatile.modules.luanti;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
 
 import fr.ign.voxatile.core.generation.SquareUnitsTileGenerator;
 import fr.ign.voxatile.core.utils.FileHelpers;
@@ -24,6 +32,8 @@ public class LuantiVoxelWorld extends VoxelWorld {
         new WorldCoords3d(31_007, 31_007, 31_007)
     );
 
+    private static final ObjectWriter JSON_WRITER = new ObjectMapper().writer().withDefaultPrettyPrinter();
+
     private final File destination;
     private SQLiteMapWriter mapWriter;
 
@@ -36,6 +46,26 @@ public class LuantiVoxelWorld extends VoxelWorld {
     public LuantiVoxelWorld(File destination) {
         super(new VoxelWorldMetadata());
         this.destination = destination;
+    }
+
+    private void createDirectory(String target) throws MapWriteException {
+        try {
+            Files.createDirectories(Paths.get(target));
+        } catch (IOException e) {
+            throw new MapWriteException("Could not create directory %s".formatted(target), e);
+        }
+    }
+
+    private void copyResourceToWorld(String source, String target) throws MapWriteException {
+        File targetFile = new File(destination, target);
+
+        createDirectory(targetFile.getParent());
+
+        try (InputStream stream = this.getClass().getClassLoader().getResourceAsStream(source)) {
+            Files.copy(stream, targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new MapWriteException("Could not write file %s".formatted(targetFile), e);
+        }
     }
 
     @Override
@@ -60,45 +90,38 @@ public class LuantiVoxelWorld extends VoxelWorld {
         mapWriter.createDatabase();
     }
 
-    /**
-     * {@inheritDoc}
-     * The world is exported in a format for Luanti.
-     */
     @Override
     public void finalizeAndSave() throws MapWriteException {
         if (destination == null)
             return; // Save disabled if null destination
 
         try {
+            // Write map database
             mapWriter.close();
 
+            // Write world.mt file
             FileHelpers.write(new File(destination, "world.mt"), """
                 world_name = %s
-                enable_damage = true
-                creative_mode = true
+                gameid = minetest
+                backend = sqlite3
                 auth_backend = sqlite3
                 player_backend = sqlite3
-                gameid = minetest
+                mod_storage_backend = sqlite3
                 """.formatted(metadata.getWorldName()));
-            FileHelpers.write(new File(destination, "map_meta.txt"), """
-                mapgen_limit = 31000
-                mg_name = singlenode
-                seed = 0
-                [end_of_params]
-                """);
-            FileHelpers.write(new File(destination, "worldmods/ign_spawn/init.lua"), """
-                core.setting_set("static_spawnpoint", "%d, %d, %d")
-                core.register_on_joinplayer(function(player) player:set_sky{ clouds = false } end)
-                core.register_on_generated(function(minp, maxp, seed)
-                    local vm = core.get_mapgen_object("voxelmanip")
-                    local emin, emax = vm:get_emerged_area()
-                    vm:set_lighting({day = 15, night = 0}, emin, emax)
-                    vm:write_to_map()
-                end)
-                """.formatted(metadata.getSpawn().x(), metadata.getSpawn().z(), metadata.getSpawn().y())); // XYZ => XZY
+
+            // Write voxatile.json file
+            FileHelpers.write(new File(destination, "voxatile.json"), JSON_WRITER.writeValueAsString(metadata));
         } catch (Exception e) {
             throw new MapWriteException(e);
         }
+
+        copyResourceToWorld("modules/luanti/map_meta.txt", "map_meta.txt");
+
+        // Install Voxatile mod
+        copyResourceToWorld("modules/luanti/mods/voxatile/mod.conf", "worldmods/voxatile/mod.conf");
+        copyResourceToWorld("modules/luanti/mods/voxatile/init.lua", "worldmods/voxatile/init.lua");
+        copyResourceToWorld("modules/luanti/mods/voxatile/README.md", "worldmods/voxatile/README.md");
+        copyResourceToWorld("modules/luanti/mods/voxatile/LICENSE.txt", "worldmods/voxatile/LICENSE.txt");
     }
 
     @Override
