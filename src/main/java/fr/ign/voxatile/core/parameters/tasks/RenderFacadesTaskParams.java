@@ -1,16 +1,14 @@
 package fr.ign.voxatile.core.parameters.tasks;
 
 import java.beans.ConstructorProperties;
-import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 
 import fr.ign.voxatile.core.generation.Generation;
 import fr.ign.voxatile.core.parameters.models.values.ModelValueParams;
 import fr.ign.voxatile.core.parameters.placeables.layouts.LayoutBuilderParams;
-import fr.ign.voxatile.core.placeables.layouts.UnbuildableLayoutException;
+import fr.ign.voxatile.core.parameters.placeables.layouts.LayoutBuildersListParams;
 import fr.ign.voxatile.core.tasks.RenderFacadesTask;
 import fr.ign.voxatile.core.tasks.TileTask;
 
@@ -26,9 +24,7 @@ public class RenderFacadesTaskParams extends ModelTaskParams {
      * If it succeeds, facade is built and next builders won't be used.
      * If all builders fail, nothing will be built.
      */
-    @JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
-    @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
-    public List<LayoutBuilderParams> build;
+    public LayoutBuildersListParams build;
 
     /**
      * Building height (from wall bottom to wall top).
@@ -50,7 +46,7 @@ public class RenderFacadesTaskParams extends ModelTaskParams {
      */
     @ConstructorProperties({ "build", "height", "altitude"})
     public RenderFacadesTaskParams(
-        List<LayoutBuilderParams> build,
+        LayoutBuildersListParams build,
         ModelValueParams height,
         ModelValueParams altitude
     ) {
@@ -64,24 +60,18 @@ public class RenderFacadesTaskParams extends ModelTaskParams {
         super.validate();
         height.validate();
         altitude.validate();
-        build.forEach(LayoutBuilderParams::validate);
+        build.validate();
     }
 
     @Override
     public TileTask create(Generation generation) {
         return new RenderFacadesTask(
             models.create(generation),
-            build.stream().map(builder -> {
-                try {
-                    return builder.createBuilder(generation.seed(), new LayoutBuilderParams.AxesPolicies(
-                        LayoutBuilderParams.AxisPolicy.ADJUST,
-                        LayoutBuilderParams.AxisPolicy.KEEP,
-                        LayoutBuilderParams.AxisPolicy.ADJUST
-                    ));
-                } catch (UnbuildableLayoutException e) {
-                    throw new IllegalArgumentException(e);
-                }
-            }).toList(),
+            build.create(generation, new LayoutBuilderParams.AxesPolicies(
+                LayoutBuilderParams.AxisPolicy.ADJUST,
+                LayoutBuilderParams.AxisPolicy.KEEP,
+                LayoutBuilderParams.AxisPolicy.ADJUST
+            )),
             height.create(generation),
             altitude.create(generation)
         );

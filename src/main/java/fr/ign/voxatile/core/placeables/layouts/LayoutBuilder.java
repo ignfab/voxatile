@@ -2,6 +2,7 @@ package fr.ign.voxatile.core.placeables.layouts;
 
 import fr.ign.voxatile.core.placeables.Structure;
 import fr.ign.voxatile.core.utils.axis.mappers.builders.AxisMapperBuilder;
+import fr.ign.voxatile.core.utils.world3d.WorldBBox3d;
 
 /**
  * A structure layout builder based on axis mappers.
@@ -47,6 +48,20 @@ public abstract class LayoutBuilder {
      */
     public AxisMapperBuilder zAxis() {
         return zAxis;
+    }
+
+    /**
+     * {@return minimum limits that would contain resulting structure}
+     */
+    public WorldBBox3d minimumLimits() {
+        return new WorldBBox3d(
+            xAxis().origin(),
+            yAxis().origin(),
+            zAxis().origin(),
+            xAxis().minimumSize(),
+            yAxis().minimumSize(),
+            zAxis().minimumSize()
+        );
     }
 
     /**

@@ -11,7 +11,7 @@ import fr.ign.voxatile.core.models.values.ModelValue;
 import fr.ign.voxatile.core.placeables.LayoutStructure;
 import fr.ign.voxatile.core.placeables.Structure;
 import fr.ign.voxatile.core.placeables.layouts.LayoutBuilder;
-import fr.ign.voxatile.core.placeables.layouts.UnbuildableLayoutException;
+import fr.ign.voxatile.core.placeables.layouts.LayoutBuildersList;
 import fr.ign.voxatile.core.utils.axis.Axis;
 import fr.ign.voxatile.core.voxelization.shape2d.LineString2d;
 import fr.ign.voxatile.core.voxelization.shape2d.Segment2d;
@@ -23,7 +23,7 @@ import fr.ign.voxatile.core.voxelization.shape2d.voxelizer.ThickLinearIndexedVox
  */
 public class RenderFacadesTask extends ModelTask<Shape2dConvertibleModel> {
 
-    private final List<LayoutBuilder> builders;
+    private final LayoutBuildersList builders;
     private final ModelValue heightValue;
     private final ModelValue altitudeValue;
     private final ThickLinearIndexedVoxelizer2d voxelizer;
@@ -32,13 +32,13 @@ public class RenderFacadesTask extends ModelTask<Shape2dConvertibleModel> {
      * Creates a new {@code RenderFacadesTask}.
      *
      * @param selection Selection of models to render
-     * @param builders Layout builder to use to render facades
+     * @param builders Layout builders to use to render facades
      * @param heightValue Building height
      * @param altitudeValue Building base altitude (altitude of walls bottom)
      */
     public RenderFacadesTask(
         ModelSelection selection,
-        List<LayoutBuilder> builders,
+        LayoutBuildersList builders,
         ModelValue heightValue,
         ModelValue altitudeValue
     ) {
@@ -58,7 +58,7 @@ public class RenderFacadesTask extends ModelTask<Shape2dConvertibleModel> {
     protected void run(Shape2dConvertibleModel model, GenerationTile tile) throws IgnorableException {
 
         int altitude = altitudeValue.getAsInt(model).orElseThrow(() -> new IgnorableException("Missing altitude"));
-        int height = heightValue.getAsInt(model).orElseThrow(() -> new IgnorableException("Missing height"));
+        final int height = heightValue.getAsInt(model).orElseThrow(() -> new IgnorableException("Missing height"));
 
         if (height <= 0)
             return;
@@ -90,15 +90,12 @@ public class RenderFacadesTask extends ModelTask<Shape2dConvertibleModel> {
 
             // Prepare final structure
             List<Structure> structures = new LinkedList<>();
-            for (int length : lengths) {
-                Structure structure = null;
-
-                for (LayoutBuilder builder : builders) {
-                    try {
-                        structure = builder.build(length, builder.yAxis().minimumSize(), height);
-                        break;
-                    } catch (UnbuildableLayoutException ignored) {}
-                }
+            for (final int length : lengths) {
+                Structure structure = builders.build(
+                    (builder) -> length,
+                    (builder) -> builder.yAxis().minimumSize(),
+                    (builder) -> height
+                );
 
                 if (structure == null)
                     throw new IgnorableException("Could not build facade structure");
