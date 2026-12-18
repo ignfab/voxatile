@@ -4,6 +4,9 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import fr.ign.voxatile.core.placeables.Placeable;
 import fr.ign.voxatile.core.utils.world3d.WorldBBox3d;
 import fr.ign.voxatile.core.world.MapWriteException;
@@ -64,6 +67,18 @@ public class LuantiVoxelTile extends VoxelTile {
         updateHeightmaps(x, z, y);
     }
 
+    private Instant lastProgressDisplay = null;
+    private int done = 0;
+
+    private void progressStatus() {
+        if (lastProgressDisplay == null || (Duration.between(lastProgressDisplay, Instant.now()).compareTo(Duration.ofSeconds(1)) > 0)) {
+            int total = blocks.size();
+            System.out.printf("Saving %d blocks (%d done %d%%)...%n", total, done, 100 * done / total);
+            lastProgressDisplay = Instant.now();
+        }
+        done++;
+    }
+
     /**
      * {@inheritDoc}
      * This tile is exported in a format for Luanti.
@@ -73,8 +88,10 @@ public class LuantiVoxelTile extends VoxelTile {
         if (mapWriter == null)
             return; // Save disabled if null writer
 
-        for (Long2ObjectMap.Entry<Block> entry : Long2ObjectMaps.fastIterable(blocks))
+        for (Long2ObjectMap.Entry<Block> entry : Long2ObjectMaps.fastIterable(blocks)) {
+            progressStatus();
             mapWriter.insertBlock(entry.getLongKey(), entry.getValue());
+        }
     }
 
     /**

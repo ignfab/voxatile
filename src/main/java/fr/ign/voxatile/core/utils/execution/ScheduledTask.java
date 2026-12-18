@@ -59,11 +59,9 @@ public class ScheduledTask {
         future = executor.submit(() -> {
             try {
                 Thread.currentThread().setName(id);
-                System.out.printf("Starting task %s%n", id);
                 state = ScheduledTaskState.RUNNING;
                 task.run();
                 state = ScheduledTaskState.FINISHED;
-                System.out.printf("Task %s finished%n", id);
             } catch (RuntimeException e) {
                 // If an error occurs, we take note of the task failure
                 System.out.printf("Error in task %s%n", id);
@@ -118,6 +116,10 @@ public class ScheduledTask {
      */
     public TaskFailedException error() {
         return error;
+    }
+
+    public boolean isRunning() {
+        return state == ScheduledTaskState.LAUNCHING || state == ScheduledTaskState.RUNNING;
     }
 
 }

@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 import fr.ign.voxatile.core.exceptions.GenerationFailedException;
 
@@ -98,6 +99,19 @@ public class Scheduler implements Schedule {
 
                 if (hasWaitingTasks && !hasRunningTasks)
                     throw new IllegalStateException("Deadlock detected: some tasks are waiting and can not be started");
+
+                // Display current status
+                String remainingTasks = tasks.entrySet().stream()
+                    .filter((entry) -> entry.getValue().isRunning())
+                    .map(Map.Entry::getKey)
+                    .collect(Collectors.joining(", "));
+
+                if (!remainingTasks.isEmpty())
+                    System.out.printf("Ongoing tasks: %s%n", tasks.entrySet().stream()
+                        .filter((entry) -> entry.getValue().isRunning())
+                        .map(Map.Entry::getKey)
+                        .collect(Collectors.joining(", "))
+                    );
 
                 if (!hasRemainingTasks)
                     break;
