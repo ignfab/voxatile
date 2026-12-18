@@ -10,6 +10,9 @@ import fr.ign.voxatile.core.generation.heightmaps.computed.ConstantHeightmap;
 import fr.ign.voxatile.core.models.ModelSelection;
 import fr.ign.voxatile.core.models.TestingShape2dModel;
 import fr.ign.voxatile.core.placeables.PlaceableStructure;
+import fr.ign.voxatile.core.placeables.layouts.LayoutBuilder;
+import fr.ign.voxatile.core.placeables.layouts.LayoutBuildersList;
+import fr.ign.voxatile.core.placeables.layouts.StructureLayoutBuilder;
 import fr.ign.voxatile.core.utils.world3d.WorldBBox3d;
 import fr.ign.voxatile.core.utils.world3d.WorldCoords3d;
 import fr.ign.voxatile.core.voxelization.shape2d.LineString2d;
@@ -36,7 +39,7 @@ class RenderLines2dTaskTest {
 
     @Test
     public void testConstructor() {
-        assertDoesNotThrow(() -> new RenderLines2dTask(modelSelection, PlaceableStructure.EMPTY, new ConstantHeightmap(0)));
+        assertDoesNotThrow(() -> new RenderLines2dTask(modelSelection, new LayoutBuildersList(List.of()), new ConstantHeightmap(0), null));
     }
 
     @Test
@@ -46,9 +49,15 @@ class RenderLines2dTaskTest {
         PlaceableStructure structure = PlaceableStructure.builder()
             .set(new WorldCoords3d(0, 0, 0), new TestingVoxel("TEST"))
             .build();
+        LayoutBuilder layoutBuilder = assertDoesNotThrow(() -> new StructureLayoutBuilder(structure, null, null, null));
 
         // Test rendering works
-        assertDoesNotThrow(() -> new RenderLines2dTask(modelSelection, structure, new ConstantHeightmap(-1)).run(tile), "Render should not throw");
+        assertDoesNotThrow(() -> new RenderLines2dTask(
+            modelSelection,
+            new LayoutBuildersList(layoutBuilder),
+            new ConstantHeightmap(-1),
+            null
+        ).run(tile), "Render should not throw");
 
         // Test some voxels are rendered
         assertDoesNotThrow(() -> {
