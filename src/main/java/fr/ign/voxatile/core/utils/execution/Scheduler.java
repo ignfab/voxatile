@@ -1,5 +1,6 @@
 package fr.ign.voxatile.core.utils.execution;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -8,8 +9,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 import fr.ign.voxatile.core.exceptions.GenerationFailedException;
+import fr.ign.voxatile.core.utils.ActivityWatcher;
 
 /**
  * A scheduler is a service managing execution of tasks.
@@ -19,6 +22,7 @@ import fr.ign.voxatile.core.exceptions.GenerationFailedException;
 public class Scheduler implements Schedule {
     // An executor using a thread pool to run tasks
     private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final ActivityWatcher watcher = new ActivityWatcher(Duration.ofSeconds(10), Duration.ofSeconds(1), this::status);
     private final Map<String, ScheduledTask> tasks = new HashMap<>();
     // Object used for communication between the main thread and task threads.
     // .wait() / .notify() operations are performed on this object
@@ -51,6 +55,7 @@ public class Scheduler implements Schedule {
      */
     public void run(long timeout, TimeUnit unit) throws InterruptedException, TimeoutException, GenerationFailedException, TaskFailedException {
         tasks.values().forEach(ScheduledTask::reset);
+        watcher.start();
         Future<Void> future = executor.submit(this::launchTasks);
         try {
             future.get(timeout, unit);
@@ -61,6 +66,7 @@ public class Scheduler implements Schedule {
                 throw tfe;
             throw new GenerationFailedException(e.getCause());
         } finally {
+            watcher.stop();
             // Attempt to interrupt any ongoing task in case of an error
             tasks.values().forEach(ScheduledTask::cancel);
         }
@@ -80,13 +86,14 @@ public class Scheduler implements Schedule {
             synchronized (lock) {
                 for (ScheduledTask task : tasks.values()) {
                     switch (task.state()) {
-                        case FINISHED -> {}
+                        case FINISHED -> watcher.activity();
                         case FAILED -> throw task.error();
                         case WAITING -> {
                             hasRemainingTasks = true;
-                            if (task.tryExecute(executor, lock))
+                            if (task.tryExecute(executor, lock)) {
+                                watcher.activity();
                                 hasRunningTasks = true;
-                            else
+                            } else
                                 hasWaitingTasks = true;
                         }
                         case LAUNCHING, RUNNING -> {
@@ -113,6 +120,7 @@ public class Scheduler implements Schedule {
      * @see ExecutorService#shutdown()
      */
     public void shutdown() {
+        watcher.close();
         executor.shutdown();
     }
 
@@ -120,6 +128,13 @@ public class Scheduler implements Schedule {
         if (!tasks.containsKey(id))
             throw new IllegalArgumentException("Task %s doesn't exist".formatted(id));
         return tasks.get(id);
+    }
+
+    private String status() {
+        return "Task(s) currently running: " + tasks.values().stream()
+            .filter(task -> task.state() == ScheduledTaskState.RUNNING)
+            .map(ScheduledTask::id)
+            .collect(Collectors.joining(", "));
     }
 
     @Override

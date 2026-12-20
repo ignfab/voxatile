@@ -1,10 +1,14 @@
 package fr.ign.voxatile.modules.luanti;
 
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 import fr.ign.voxatile.core.placeables.Placeable;
+import fr.ign.voxatile.core.utils.ActivityWatcher;
 import fr.ign.voxatile.core.utils.world3d.WorldBBox3d;
 import fr.ign.voxatile.core.world.MapWriteException;
 import fr.ign.voxatile.core.world.VoxelTile;
@@ -73,8 +77,23 @@ public class LuantiVoxelTile extends VoxelTile {
         if (mapWriter == null)
             return; // Save disabled if null writer
 
-        for (Long2ObjectMap.Entry<Block> entry : Long2ObjectMaps.fastIterable(blocks))
-            mapWriter.insertBlock(entry.getLongKey(), entry.getValue());
+        AtomicInteger savedBlocks = new AtomicInteger(0);
+        try (ActivityWatcher watcher = new ActivityWatcher(
+            Duration.ofSeconds(3),
+            Duration.ofSeconds(3),
+            () -> {
+                int saved = savedBlocks.get();
+                int total = blocks.size();
+                return "%d/%d mapblocks saved (%d%%)".formatted(saved, total, 100 * saved / total);
+            }
+        )) {
+            watcher.start();
+            for (Long2ObjectMap.Entry<Block> entry : Long2ObjectMaps.fastIterable(blocks)) {
+                mapWriter.insertBlock(entry.getLongKey(), entry.getValue());
+                savedBlocks.incrementAndGet();
+            }
+            watcher.stop();
+        }
     }
 
     /**

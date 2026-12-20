@@ -2,6 +2,8 @@ package fr.ign.voxatile.modules.minecraft;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import io.github.ensgijs.nbt.mca.TerrainChunk;
 import io.github.ensgijs.nbt.mca.io.McaFileHelpers;
@@ -12,6 +14,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 
 import fr.ign.voxatile.core.placeables.Placeable;
+import fr.ign.voxatile.core.utils.ActivityWatcher;
 import fr.ign.voxatile.core.utils.world3d.WorldBBox3d;
 import fr.ign.voxatile.core.world.MapWriteException;
 import fr.ign.voxatile.core.world.VoxelTile;
@@ -45,12 +48,26 @@ public class MinecraftVoxelTile extends VoxelTile {
         if (destination == null)
             return; // Save disabled if null destination
 
-        for (Region region : regions.values()) {
-            try {
-                region.save(destination);
-            } catch (IOException e) {
-                throw new MapWriteException("Unable to save region " + region.getFileName(), e);
+        AtomicInteger savedChunks = new AtomicInteger(0);
+        int total = regions.values().stream().mapToInt(region -> region.file().count()).sum();
+        try (ActivityWatcher watcher = new ActivityWatcher(
+            Duration.ofSeconds(3),
+            Duration.ofSeconds(3),
+            () -> {
+                int saved = savedChunks.get();
+                return "%d/%d chunks saved (%d%%)".formatted(saved, total, 100 * saved / total);
             }
+        )) {
+            watcher.start();
+            for (Region region : regions.values()) {
+                try {
+                    region.save(destination);
+                } catch (IOException e) {
+                    throw new MapWriteException("Unable to save region " + region.getFileName(), e);
+                }
+                savedChunks.addAndGet(region.file().count());
+            }
+            watcher.stop();
         }
     }
 
